@@ -103,6 +103,15 @@ storage:
           start_time = "05:00"
           length_minutes = 30
 
+    - path: /etc/modprobe.d/disable-bluetooth.conf
+      mode: 0644
+      overwrite: true
+      contents:
+        inline: |
+          blacklist btusb
+          blacklist btmtk
+          install btusb /bin/false
+
     - path: /etc/profile.d/zz-default-editor.sh
       overwrite: true
       contents:
@@ -196,6 +205,12 @@ systemd:
         [Install]
         WantedBy=multi-user.target
 
+    - name: bluetooth.service
+      mask: true
+
+    - name: bluetooth.target
+      mask: true
+
     - name: docker.service
       enabled: true
 
@@ -219,7 +234,7 @@ systemd:
 
         [Service]
         Type=oneshot
-        ExecStart=-/usr/bin/tailscale up --authkey='file:/etc/tailscale.authkey' --advertise-tags='tag:{{ op://homelab/tailscale ephemeral authkey/advertise-tag }}'
+        ExecStart=-/usr/bin/tailscale up --authkey='file:/etc/tailscale.authkey' --advertise-tags='tag:{{ op://homelab/tailscale ephemeral authkey/advertise-tag }}' --advertise-routes='{{ op://homelab/tailscale advertise routes/routes }}'
         User=root
         RemainAfterExit=yes
 
