@@ -131,6 +131,38 @@ storage:
       contents:
         inline: "{{ op://homelab/tailscale ephemeral authkey/credential }}?preauthorized=true"
 
+    # tailscale ships as a systemd-sysext (community sysext from fedora-sysexts).
+    # Pin an exact build at provision time; systemd-sysupdate (below) moves it
+    # forward over time. Keep the version/fedora-major in sync with the fcos
+    # stream (fc45 = CoreOS 45.x). Available builds + checksums:
+    #   https://extensions.fcos.fr/community/tailscale/SHA256SUMS
+    - path: /var/lib/extensions.d/tailscale-1.104.7-1-45-x86-64.raw
+      contents:
+        source: "https://extensions.fcos.fr/community/tailscale/tailscale-1.104.7-1-45-x86-64.raw"
+
+    # systemd-sysupdate transfer: auto-updates the tailscale sysext to the
+    # latest build for this host's Fedora major (%w) and arch (%a). Applied by
+    # systemd-sysupdate-update.timer (enabled below); the new image becomes
+    # active on the next sysext merge at boot.
+    - path: /etc/sysupdate.d/tailscale.transfer
+      mode: 0644
+      contents:
+        inline: |
+          [Transfer]
+          Verify=false
+
+          [Source]
+          Type=url-file
+          Path=https://extensions.fcos.fr/community/tailscale/
+          MatchPattern=tailscale-@v-%w-%a.raw
+
+          [Target]
+          InstancesMax=2
+          Type=regular-file
+          Path=/var/lib/extensions.d/
+          MatchPattern=tailscale-@v-%w-%a.raw
+          CurrentSymlink=/var/lib/extensions/tailscale.raw
+
 
   # enable doesn't work, so we have to manually create the link to ensure tailscale starts
   links:
@@ -167,24 +199,9 @@ systemd:
         [Install]
         WantedBy=multi-user.target
 
-    - name: rpm-ostree-install-tailscale.service
-      enabled: true
-      contents: |
-        [Unit]
-        Description=Layer tailscale with rpm-ostree
-        Wants=network-online.target
-        After=rpm-ostree-install-vim.service
-        Before=zincati.service
-        ConditionPathExists=!/usr/bin/tailscale
-        ConditionPathExists=!/usr/bin/tailscaled
-
-        [Service]
-        Type=oneshot
-        RemainAfterExit=yes
-        ExecStart=/usr/bin/rpm-ostree install --apply-live -y --allow-inactive tailscale
-
-        [Install]
-        WantedBy=multi-user.target
+    # NOTE: tailscale is NOT layered via rpm-ostree. It is provided as a
+    # systemd-sysext (.raw emplaced in storage.files above, merged onto /usr by
+    # systemd-sysext.service at boot) and kept current by systemd-sysupdate.
 
     - name: rpm-ostree-install-python.service
       enabled: true
@@ -192,7 +209,7 @@ systemd:
         [Unit]
         Description=Layer python with rpm-ostree
         Wants=network-online.target
-        After=rpm-ostree-install-tailscale.service
+        After=rpm-ostree-install-vim.service
         Before=zincati.service
         ConditionPathExists=!/usr/bin/python3
 
@@ -204,6 +221,16 @@ systemd:
 
         [Install]
         WantedBy=multi-user.target
+
+    # Merge the tailscale sysext onto /usr at boot.
+    - name: systemd-sysext.service
+      enabled: true
+
+    # Weekly auto-update of sysexts via systemd-sysupdate (see the transfer
+    # config in storage.files). Downloads the newest tailscale build and
+    # re-points /var/lib/extensions/tailscale.raw; it activates on next boot.
+    - name: systemd-sysupdate-update.timer
+      enabled: true
 
     - name: bluetooth.service
       mask: true
