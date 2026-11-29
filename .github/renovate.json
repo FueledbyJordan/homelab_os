@@ -24,6 +24,18 @@
       "depNameTemplate": "fedora-coreos",
       "packageNameTemplate": "fedora-coreos",
       "datasourceTemplate": "custom.coreos"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^coreos\\.bu\\.tpl$/"
+      ],
+      "matchStrings": [
+        "tailscale-(?<currentValue>\\d+\\.\\d+\\.\\d+-\\d+)-45-x86-64\\.raw"
+      ],
+      "depNameTemplate": "tailscale-sysext",
+      "packageNameTemplate": "tailscale-sysext",
+      "datasourceTemplate": "custom.tailscale-sysext"
     }
   ],
   "customDatasources": {
@@ -33,6 +45,10 @@
       "transformTemplates": [
         "{\"releases\": [{\"version\": $.architectures.x86_64.artifacts.metal.release}]}"
       ]
+    },
+    "tailscale-sysext": {
+      "defaultRegistryUrlTemplate": "https://extensions.fcos.fr/community/tailscale/SHA256SUMS",
+      "format": "plain"
     }
   },
   "packageRules": [
@@ -42,6 +58,14 @@
       ],
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<compatability>\\d+)\\.(?<patch>\\d+)$",
       "branchTopic": "fedora-coreos-{{newValue}}"
+    },
+    {
+      "matchDatasources": [
+        "custom.tailscale-sysext"
+      ],
+      "extractVersion": "tailscale-(?:\\d+-)?(?<version>\\d+\\.\\d+\\.\\d+-\\d+)-45-x86-64\\.raw",
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)$",
+      "branchTopic": "tailscale-sysext-{{newValue}}"
     }
   ]
 }
